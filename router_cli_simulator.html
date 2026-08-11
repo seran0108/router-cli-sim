@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>라우터 CLI 연습 시뮬레이터 - 네트워크관리사 2급 실기</title>
+<style>
+  :root{
+    --bg:#f4f5f7; --panel:#ffffff; --border:#dfe3e8; --text:#22262b; --muted:#6b7280;
+    --accent:#2563eb; --accent-dark:#1d4ed8; --ok:#16a34a; --bad:#dc2626;
+    --term-bg:#0b0f0c; --term-text:#c9f7c9; --term-dim:#7fbf7f;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; padding:20px; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Malgun Gothic,sans-serif;
+  }
+  h1{font-size:19px; margin:0 0 4px;}
+  .sub{color:var(--muted); font-size:13px; margin:0 0 16px;}
+  .layout{display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap;}
+  .panel{
+    background:var(--panel); border:1px solid var(--border); border-radius:10px;
+    padding:16px; flex:1 1 340px; min-width:300px;
+  }
+  .term-wrap{flex:1 1 480px; min-width:320px;}
+  label{font-size:12px; color:var(--muted); display:block; margin-bottom:4px;}
+  select{
+    width:100%; padding:8px; border-radius:6px; border:1px solid var(--border);
+    font-size:14px; margin-bottom:14px; background:#fff;
+  }
+  .desc-box{
+    background:#f8f9fb; border:1px solid var(--border); border-radius:8px;
+    padding:12px; font-size:13.5px; line-height:1.6; white-space:pre-wrap; margin-bottom:12px;
+  }
+  .btn-row{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;}
+  button{
+    cursor:pointer; border:none; border-radius:6px; padding:8px 12px; font-size:13px;
+    font-weight:600;
+  }
+  .btn-primary{background:var(--accent); color:#fff;}
+  .btn-primary:hover{background:var(--accent-dark);}
+  .btn-secondary{background:#eef0f3; color:var(--text);}
+  .btn-secondary:hover{background:#e3e6ea;}
+  .btn-danger{background:#fdecec; color:var(--bad);}
+  .btn-danger:hover{background:#fbdcdc;}
+  #resultPanel{display:none; border-radius:8px; padding:12px; margin-bottom:12px; font-size:13.5px;}
+  #resultPanel.pass{background:#eafbef; border:1px solid #b7ebc3;}
+  #resultPanel.fail{background:#fdecec; border:1px solid #f7c6c6;}
+  .check-item{display:flex; gap:8px; align-items:flex-start; margin:5px 0;}
+  .check-icon{flex:0 0 auto;}
+  .check-icon.ok{color:var(--ok);}
+  .check-icon.bad{color:var(--bad);}
+  #hintPanel{display:none; background:#fffbea; border:1px solid #f5e2a3; border-radius:8px; padding:12px; margin-bottom:4px;}
+  #hintPanel pre{margin:0; font-size:13px; white-space:pre-wrap; font-family:Consolas,"Courier New",monospace;}
+  details{margin-top:8px; font-size:12.5px; color:var(--muted);}
+  details summary{cursor:pointer; color:var(--accent);}
+  .ref-table{width:100%; border-collapse:collapse; margin-top:8px; font-size:12.5px;}
+  .ref-table td{padding:3px 4px; border-bottom:1px solid #eee; vertical-align:top;}
+  .ref-table td:first-child{font-family:Consolas,"Courier New",monospace; color:#1d4ed8; white-space:nowrap;}
+  .term{
+    background:var(--term-bg); border-radius:10px; overflow:hidden; border:1px solid #000;
+    box-shadow:0 4px 16px rgba(0,0,0,.25);
+  }
+  .term-bar{
+    background:#1c1f1c; padding:8px 12px; font-size:12px; color:#9aa89a;
+    display:flex; align-items:center; gap:6px;
+  }
+  .dot{width:10px; height:10px; border-radius:50%; display:inline-block;}
+  .dot.r{background:#ff5f56;} .dot.y{background:#ffbd2e;} .dot.g{background:#27c93f;}
+  #output{
+    height:440px; overflow-y:auto; padding:14px; font-family:Consolas,"Courier New",monospace;
+    font-size:13.5px; color:var(--term-text); line-height:1.5; white-space:pre-wrap; word-break:break-all;
+  }
+  .input-line{
+    display:flex; align-items:center; padding:0 14px 14px; font-family:Consolas,"Courier New",monospace;
+    font-size:13.5px; color:var(--term-text);
+  }
+  #prompt{white-space:pre; margin-right:4px; color:#8fe08f;}
+  #cmdInput{
+    flex:1; background:transparent; border:none; outline:none; color:var(--term-text);
+    font-family:Consolas,"Courier New",monospace; font-size:13.5px;
+  }
+  .term-hint{font-size:11.5px; color:var(--muted); margin-top:6px;}
+</style>
+</head>
+<body>
+
+<h1>🖧 라우터 CLI 연습 시뮬레이터</h1>
+<p class="sub">네트워크관리사 2급 실기 대비 · Cisco IOS 명령어를 가상 콘솔에서 직접 입력하고 채점까지 해보는 연습용 데모입니다.</p>
+
+<div class="layout">
+  <div class="panel">
+    <label for="problemSelect">문제 선택</label>
+    <select id="problemSelect"></select>
+
+    <div class="desc-box" id="problemDesc"></div>
+
+    <div class="btn-row">
+      <button class="btn-primary" id="gradeBtn">채점하기</button>
+      <button class="btn-secondary" id="hintBtn">정답 보기</button>
+      <button class="btn-danger" id="resetBtn">라우터 초기화</button>
+    </div>
+
+    <div id="resultPanel"></div>
+    <div id="hintPanel"></div>
+
+    <details>
+      <summary>지원 명령어 참고표</summary>
+      <table class="ref-table" id="refTable"></table>
+    </details>
+  </div>
+
+  <div class="term-wrap">
+    <div class="term">
+      <div class="term-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>&nbsp;Router Console</div>
+      <div id="output"></div>
+      <div class="input-line">
+        <span id="prompt"></span><input id="cmdInput" autocomplete="off" spellcheck="false">
+      </div>
+    </div>
+    <div class="term-hint">Enter로 명령 실행 · ↑/↓ 로 이전 명령 불러오기 · 화면 아무 곳이나 클릭하면 입력창에 포커스됩니다.</div>
+  </div>
+</div>
+
+<script>
+const IFACE_LIST = ['FastEthernet0/0','FastEthernet0/1','Serial0/0/0','Serial0/0/1'];
+const IFACE_TYPES = ['FastEthernet','GigabitEthernet','Ethernet','Serial','Loopback','Vlan'];
+
+function deepClone(o){ return JSON.parse(JSON.stringify(o)); }
+
+function freshState(){
+  const ifaces = {};
+  IFACE_LIST.forEach(n => ifaces[n] = {ip:null, mask:null, shutdown:true, description:null});
+  return {
+    hostname:'Router', mode:'user', currentIf:null, currentLine:null,
+    interfaces: ifaces, enablePassword:null, enableSecret:null,
+    lines:{}, routes:[], banner:null, savedToStartup:null,
+    pending:{type:'boot-dialog', promptText:'Would you like to enter the initial configuration dialog? [yes/no]: '}
+  };
+}
+
+let state = freshState();
+let cmdHistory = [];
+let histIdx = -1;
+
+const outputEl = document.getElementById('output');
+const promptEl = document.getElementById('prompt');
+const inputEl = document.getElementById('cmdInput');
+
+function println(text=''){
+  const div = document.createElement('div');
+  div.textContent = text;
+  outputEl.appendChild(div);
+  outputEl.scrollTop = outputEl.scrollHeight;
+}
+
+function currentPromptString(){
+  switch(state.mode){
+    case 'user': return state.hostname+'>';
+    case 'priv': return state.hostname+'#';
+    case 'config': return state.hostname+'(config)#';
+    case 'config-if': return state.hostname+'(config-if)#';
+    case 'config-line': return state.hostname+'(config-line)#';
+    default: return '';
+  }
+}
+
+function updatePromptDisplay(){
+  promptEl.textContent = state.pending ? state.pending.promptText : currentPromptString()+' ';
+}
+
+function normalizeIfName(spec){
+  const m = spec.match(/^([A-Za-z]+)(\d+(?:\/\d+)*)$/);
+  if(!m) return null;
+  const prefix = m[1].toLowerCase();
+  const num = m[2];
+  const found = IFACE_TYPES.find(t => t.toLowerCase().startsWith(prefix));
+  if(!found) return null;
+  return found+num;
+}
+
+function padCols(cols, widths){
+  return cols.map((c,i)=> String(c).padEnd(widths[i])).join('');
+}
+
+function showIpIntBrief(){
+  const widths=[27,17,5,8,23,8];
+  const lines=[padCols(['Interface','IP-Address','OK?','Method','Status','Protocol'], widths)];
+  IFACE_LIST.forEach(name=>{
+    const ifc = state.interfaces[name];
+    const ip = ifc.ip || 'unassigned';
+    const status = ifc.shutdown ? 'administratively down' : 'up';
+    const proto = ifc.shutdown ? 'down' : (ifc.ip ? 'up' : 'down');
+    lines.push(padCols([name, ip, 'YES', 'manual', status, proto], widths));
+  });
+  return lines;
+}
+
+function buildConfigText(src){
+  const L=['!','hostname '+src.hostname,'!'];
+  if(src.enableSecret) L.push('enable secret '+src.enableSecret);
+  if(src.enablePassword) L.push('enable password '+src.enablePassword);
+  if(src.enableSecret || src.enablePassword) L.push('!');
+  IFACE_LIST.forEach(name=>{
+    const ifc = src.interfaces[name] || {ip:null,mask:null,shutdown:true,description:null};
+    L.push('interface '+name);
+    if(ifc.description) L.push(' description '+ifc.description);
+    if(ifc.ip) L.push(' ip address '+ifc.ip+' '+ifc.mask); else L.push(' no ip address');
+    if(ifc.shutdown) L.push(' shutdown');
+    L.push('!');
+  });
+  (src.routes||[]).forEach(r => L.push('ip route '+r.net+' '+r.mask+' '+r.next));
+  if(src.routes && src.routes.length) L.push('!');
+  Object.keys(src.lines||{}).forEach(key=>{
+    const ln = src.lines[key];
+    L.push('line '+key);
+    if(ln.password) L.push(' password '+ln.password);
+    L.push(ln.login ? ' login' : ' no login');
+    L.push('!');
+  });
+  if(src.banner){ L.push('banner motd ^C'); L.push(src.banner); L.push('^C'); }
+  L.push('end');
+  return L.join('\n');
+}
+
+function snapshotConfig(s){
+  return {
+    hostname:s.hostname, interfaces:deepClone(s.interfaces), enableSecret:s.enableSecret,
+    enablePassword:s.enablePassword, routes:deepClone(s.routes), banner:s.banner, lines:deepClone(s.lines)
+  };
+}
+
+function applySnapshotToState(target, snap){
+  target.hostname = snap.hostname;
+  Object.keys(snap.interfaces).forEach(k=>{ target.interfaces[k] = deepClone(snap.interfaces[k]); });
+  target.enablePassword = snap.enablePassword;
+  target.enableSecret = snap.enableSecret;
+  target.lines = deepClone(snap.lines);
+  target.routes = deepClone(snap.routes);
+  target.banner = snap.banner;
+}
+
+function pingOutput(ip){
+  return ['Type escape sequence to abort.',
+    'Sending 5, 100-byte ICMP Echos to '+ip+', timeout is 2 seconds:',
+    '!!!!!','Success rate is 100 percent (5/5), round-trip min/avg/max = 1/2/4 ms'];
+}
+
+/* ---------- command tables ---------- */
+const USER_TABLE = [
+  {words:['enable'], run:()=>{ state.mode='priv'; return []; }},
+  {words:['exit'], run:()=>[]},
+  {words:['ping'], run:(args)=> args[0] ? pingOutput(args[0]) : ['% Incomplete command.']},
+];
+
+const PRIV_TABLE = [
+  {words:['enable'], run:()=>[]},
+  {words:['disable'], run:()=>{ state.mode='user'; return []; }},
+  {words:['configure','terminal'], run:()=>{ state.mode='config'; return ['Enter configuration commands, one per line.  End with CNTL/Z.']; }},
+  {words:['show','running-config'], run:()=> buildConfigText(state).split('\n')},
+  {words:['show','startup-config'], run:()=> state.savedToStartup ? buildConfigText(state.savedToStartup).split('\n') : ['startup-config is not present']},
+  {words:['show','ip','interface','brief'], run:()=> showIpIntBrief()},
+  {words:['copy','running-config','startup-config'], run:()=>{ state.pending={type:'copy-save', promptText:'Destination filename [startup-config]? '}; return []; }},
+  {words:['write'], run:()=>{ state.savedToStartup = snapshotConfig(state); return ['Building configuration...','[OK]']; }},
+  {words:['erase','startup-config'], run:()=>{ state.pending={type:'erase-confirm', promptText:'Erasing the nvram filesystem will remove all configuration files! Continue? [confirm]'}; return []; }},
+  {words:['reload'], run:()=>{ state.pending={type:'reload-confirm', promptText:'Proceed with reload? [confirm]'}; return []; }},
+  {words:['exit'], run:()=>{ state.mode='user'; return []; }},
+];
+
+const CONFIG_TABLE = [
+  {words:['hostname'], run:(args)=>{ if(!args[0]) return ['% Incomplete command.']; state.hostname=args[0]; return []; }},
+  {words:['interface'], run:(args)=>{
+    const spec = args.join('');
+    const name = normalizeIfName(spec);
+    if(!name) return ['% Invalid interface'];
+    if(!state.interfaces[name]) state.interfaces[name] = {ip:null,mask:null,shutdown:true,description:null};
+    state.currentIf = name; state.mode='config-if'; return [];
+  }},
+  {words:['ip','route'], run:(args,negate)=>{
+    if(negate){ if(args.length>=2) state.routes = state.routes.filter(r=> !(r.net===args[0] && r.mask===args[1])); return []; }
+    if(args.length<3) return ['% Incomplete command.'];
+    state.routes.push({net:args[0], mask:args[1], next:args[2]}); return [];
+  }},
+  {words:['enable','password'], run:(args,negate)=>{ state.enablePassword = negate ? null : (args.join(' ')||null); return []; }},
+  {words:['enable','secret'], run:(args,negate)=>{ state.enableSecret = negate ? null : (args.join(' ')||null); return []; }},
+  {words:['line','console'], run:(args)=>{ const key='console '+(args[0]||'0'); if(!state.lines[key]) state.lines[key]={password:null,login:false}; state.currentLine=key; state.mode='config-line'; return []; }},
+  {words:['line','vty'], run:(args)=>{ const key='vty '+(args.join(' ')||'0 4'); if(!state.lines[key]) state.lines[key]={password:null,login:false}; state.currentLine=key; state.mode='config-line'; return []; }},
+  {words:['banner','motd'], run:(args,negate)=>{
+    if(negate){ state.banner=null; return []; }
+    const full = args.join(' ');
+    if(full.length>=2 && full[0]===full[full.length-1]) state.banner = full.slice(1,-1).trim();
+    else state.banner = full.trim();
+    return [];
+  }},
+  {words:['exit'], run:()=>{ state.mode='priv'; return []; }},
+  {words:['end'], run:()=>{ state.mode='priv'; state.currentIf=null; state.currentLine=null; return []; }},
+];
+
+const CONFIG_IF_TABLE = [
+  {words:['ip','address'], run:(args,negate)=>{
+    const ifc = state.interfaces[state.currentIf];
+    if(negate){ ifc.ip=null; ifc.mask=null; return []; }
+    if(args.length<2) return ['% Incomplete command.'];
+    ifc.ip=args[0]; ifc.mask=args[1]; return [];
+  }},
+  {words:['shutdown'], run:(args,negate)=>{
+    const ifc = state.interfaces[state.currentIf];
+    ifc.shutdown = !negate;
+    return negate ? ['%LINK-3-UPDOWN: Interface '+state.currentIf+', changed state to up'] : [];
+  }},
+  {words:['description'], run:(args,negate)=>{ const ifc=state.interfaces[state.currentIf]; ifc.description = negate ? null : args.join(' '); return []; }},
+  {words:['exit'], run:()=>{ state.mode='config'; state.currentIf=null; return []; }},
+  {words:['end'], run:()=>{ state.mode='priv'; state.currentIf=null; return []; }},
+];
+
+const CONFIG_LINE_TABLE = [
+  {words:['password'], run:(args,negate)=>{ const ln=state.lines[state.currentLine]; ln.password = negate ? null : (args.join(' ')||null); return []; }},
+  {words:['login'], run:(args,negate)=>{ const ln=state.lines[state.currentLine]; ln.login = !negate; return []; }},
+  {words:['exit'], run:()=>{ state.mode='config'; state.currentLine=null; return []; }},
+  {words:['end'], run:()=>{ state.mode='priv'; state.currentLine=null; return []; }},
+];
+
+function getTable(mode){
+  return {user:USER_TABLE, priv:PRIV_TABLE, config:CONFIG_TABLE, 'config-if':CONFIG_IF_TABLE, 'config-line':CONFIG_LINE_TABLE}[mode] || null;
+}
+
+function resolveCmd(tokens, table){
+  const sorted = [...table].sort((a,b)=> b.words.length - a.words.length);
+  for(const cand of sorted){
+    const L = cand.words.length;
+    if(tokens.length < L) continue;
+    let ok = true;
+    for(let i=0;i<L;i++){
+      const t = tokens[i];
+      if(!t || !cand.words[i].startsWith(t)){ ok=false; break; }
+    }
+    if(ok) return {cmd:cand, consumed:L};
+  }
+  return null;
+}
+
+/* ---------- input handling ---------- */
+function handlePending(raw){
+  const type = state.pending.type;
+  state.pending = null;
+  if(type==='boot-dialog'){
+    const t = raw.trim().toLowerCase();
+    if(t.startsWith('y')) println('시뮬레이터에서는 초기 설정 대화상자를 지원하지 않습니다. 그냥 진행합니다.');
+    println('');
+    println('Press RETURN to get started.');
+    println('');
+    state.mode='user';
+  } else if(type==='copy-save'){
+    state.savedToStartup = snapshotConfig(state);
+    println('Building configuration...');
+    println('[OK]');
+  } else if(type==='erase-confirm'){
+    state.savedToStartup = null;
+    println('Erase of nvram: complete');
+  } else if(type==='reload-confirm'){
+    println('');
+    println('System Bootstrap...');
+    println('...rebooting...');
+    println('');
+    const base = state.savedToStartup ? deepClone(state.savedToStartup) : null;
+    const savedBase = base;
+    state = freshState();
+    state.mode = 'user';
+    if(base){ applySnapshotToState(state, base); state.savedToStartup = deepClone(savedBase); }
+    println('--- System Configuration Dialog ---');
+    println('');
+    state.pending = {type:'boot-dialog', promptText:'Would you like to enter the initial configuration dialog? [yes/no]: '};
+  }
+}
+
+function handleCommand(raw){
+  const trimmed = raw.trim();
+  if(trimmed==='') return;
+  const tokensOrig = trimmed.split(/\s+/);
+  const tokensLower = tokensOrig.map(t=>t.toLowerCase());
+
+  let negate=false, tOrig=tokensOrig, tLower=tokensLower;
+  if(state.mode!=='user' && state.mode!=='priv' && tLower[0] && 'no'.startsWith(tLower[0])){
+    negate = true; tOrig = tokensOrig.slice(1); tLower = tokensLower.slice(1);
+  }
+
+  const table = getTable(state.mode);
+  if(!table){ println('% 알 수 없는 상태입니다.'); return; }
+
+  const resolved = resolveCmd(tLower, table);
+  if(!resolved){
+    println('% Invalid input detected at \'^\' marker.');
+    return;
+  }
+  const argsOrig = tOrig.slice(resolved.consumed);
+  try{
+    const out = resolved.cmd.run(argsOrig, negate);
+    if(out && out.length) out.forEach(l=>println(l));
+  }catch(e){
+    println('% 오류: '+e.message);
+  }
+}
+
+const inputForm = inputEl;
+inputEl.addEventListener('keydown', (e)=>{
+  if(e.key==='Enter'){
+    const raw = inputEl.value;
+    const shownPrompt = promptEl.textContent;
+    println(shownPrompt + raw);
+    inputEl.value='';
+    if(raw.trim()!==''){ cmdHistory.push(raw); }
+    histIdx = cmdHistory.length;
+
+    if(state.pending) handlePending(raw);
+    else handleCommand(raw);
+
+    updatePromptDisplay();
+  } else if(e.key==='ArrowUp'){
+    if(cmdHistory.length){
+      histIdx = Math.max(0, histIdx-1);
+      inputEl.value = cmdHistory[histIdx] || '';
+      setTimeout(()=> inputEl.setSelectionRange(inputEl.value.length, inputEl.value.length));
+    }
+    e.preventDefault();
+  } else if(e.key==='ArrowDown'){
+    if(cmdHistory.length){
+      histIdx = Math.min(cmdHistory.length, histIdx+1);
+      inputEl.value = cmdHistory[histIdx] || '';
+    }
+    e.preventDefault();
+  }
+});
+
+document.querySelector('.term').addEventListener('click', ()=> inputEl.focus());
+
+/* ---------- problems ---------- */
+const PROBLEMS = [
+  {
+    id:1, title:'문제 1',
+    desc:"라우터의 호스트 이름을 'ICQA'로 설정하시오.\n(호스트 이름은 대소문자를 구분하며 완료된 설정은 startup-config에 저장하시오.)",
+    hint:['enable','configure terminal','hostname ICQA','end','copy running-config startup-config','(Destination filename 물어보면 그냥 Enter)'],
+    check(){
+      const saved = state.savedToStartup;
+      return [
+        {label:"호스트 이름이 정확히 'ICQA'로 설정됨", pass: !!(saved && saved.hostname==='ICQA')},
+        {label:'startup-config에 저장됨', pass: !!saved},
+      ];
+    }
+  },
+  {
+    id:2, title:'문제 2',
+    desc:'사용자 모드(User Mode)에서 관리자 모드(Privileged Mode)로 전환하시오.\n(완료된 설정은 startup-config에 저장하시오.)',
+    hint:['enable','copy running-config startup-config','(Destination filename 물어보면 그냥 Enter)'],
+    check(){
+      return [{label:'관리자 모드(Privileged Mode)로 전환 후 저장 완료', pass: !!state.savedToStartup}];
+    }
+  },
+  {
+    id:3, title:'문제 3',
+    desc:'FastEthernet0/0의 IP를 192.168.0.100/24로 설정하시오.\n(완료된 설정은 startup-config에 저장하시오.)',
+    hint:['enable','configure terminal','interface fastethernet 0/0','ip address 192.168.0.100 255.255.255.0','no shutdown','end','copy running-config startup-config'],
+    check(){
+      const saved = state.savedToStartup;
+      const ifc = saved && saved.interfaces['FastEthernet0/0'];
+      return [
+        {label:'FastEthernet0/0의 IP가 192.168.0.100 255.255.255.0으로 설정됨', pass: !!(ifc && ifc.ip==='192.168.0.100' && ifc.mask==='255.255.255.0')},
+        {label:'startup-config에 저장됨', pass: !!saved},
+      ];
+    }
+  },
+  {
+    id:4, title:'문제 4',
+    desc:"특권 모드 진입 암호(enable secret)를 'cisco'로 설정하시오.\n(완료된 설정은 startup-config에 저장하시오.)",
+    hint:['enable','configure terminal','enable secret cisco','end','copy running-config startup-config'],
+    check(){
+      const saved = state.savedToStartup;
+      return [
+        {label:"enable secret이 'cisco'로 설정됨", pass: !!(saved && saved.enableSecret==='cisco')},
+        {label:'startup-config에 저장됨', pass: !!saved},
+      ];
+    }
+  },
+  {
+    id:5, title:'문제 5',
+    desc:"VTY(원격 접속) 라인에 비밀번호를 'class'로 설정하고 로그인 기능을 활성화하시오.\n(완료된 설정은 startup-config에 저장하시오.)",
+    hint:['enable','configure terminal','line vty 0 4','password class','login','end','copy running-config startup-config'],
+    check(){
+      const saved = state.savedToStartup;
+      const ln = saved && saved.lines['vty 0 4'];
+      return [
+        {label:"VTY 0 4 비밀번호가 'class'로 설정됨", pass: !!(ln && ln.password==='class')},
+        {label:'login 기능이 활성화됨', pass: !!(ln && ln.login===true)},
+        {label:'startup-config에 저장됨', pass: !!saved},
+      ];
+    }
+  },
+];
+
+const REF_CMDS = [
+  ['enable / en','관리자 모드(Privileged Mode)로 전환'],
+  ['configure terminal / conf t','전역설정 모드로 전환'],
+  ['hostname <이름>','장비 호스트 이름 설정'],
+  ['interface f0/0 / int f0/0','인터페이스 설정 모드로 진입'],
+  ['ip address <IP> <마스크> / ip add','인터페이스에 IP 주소 설정'],
+  ['no shutdown / no shut','인터페이스 활성화'],
+  ['shutdown','인터페이스 비활성화'],
+  ['enable secret <암호>','암호화된 특권모드 진입 암호 설정'],
+  ['enable password <암호>','특권모드 진입 암호 설정'],
+  ['line vty 0 4','원격접속(텔넷) 라인 설정 모드 진입'],
+  ['line console 0','콘솔 라인 설정 모드 진입'],
+  ['password <암호>','라인 접속 암호 설정'],
+  ['login','라인 접속 시 로그인(암호 확인) 활성화'],
+  ['ip route <망> <마스크> <다음홉>','정적 경로(static route) 설정'],
+  ['banner motd #문구#','로그인 배너 메시지 설정'],
+  ['exit','한 단계 상위 모드로 이동'],
+  ['end','바로 관리자 모드로 이동'],
+  ['copy running-config startup-config / copy r s','현재 설정을 저장'],
+  ['write / write memory','현재 설정을 즉시 저장'],
+  ['show running-config / show run','현재 실행 설정 보기'],
+  ['show startup-config / show start','저장된 설정 보기'],
+  ['show ip interface brief','인터페이스 IP/상태 요약 보기'],
+];
+
+const problemSelect = document.getElementById('problemSelect');
+const problemDesc = document.getElementById('problemDesc');
+const resultPanel = document.getElementById('resultPanel');
+const hintPanel = document.getElementById('hintPanel');
+const refTable = document.getElementById('refTable');
+
+PROBLEMS.forEach((p,i)=>{
+  const opt = document.createElement('option');
+  opt.value = i; opt.textContent = p.title;
+  problemSelect.appendChild(opt);
+});
+
+REF_CMDS.forEach(([cmd,desc])=>{
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td>${cmd}</td><td>${desc}</td>`;
+  refTable.appendChild(tr);
+});
+
+function renderProblem(){
+  const p = PROBLEMS[problemSelect.value];
+  problemDesc.textContent = p.desc;
+  resultPanel.style.display='none';
+  hintPanel.style.display='none';
+}
+problemSelect.addEventListener('change', renderProblem);
+
+document.getElementById('gradeBtn').addEventListener('click', ()=>{
+  const p = PROBLEMS[problemSelect.value];
+  const checks = p.check();
+  const allPass = checks.every(c=>c.pass);
+  resultPanel.innerHTML = `<div style="font-weight:700; margin-bottom:6px;">${allPass ? '✅ 정답입니다!' : '❌ 아직 조건을 만족하지 않았어요'}</div>` +
+    checks.map(c=> `<div class="check-item"><span class="check-icon ${c.pass?'ok':'bad'}">${c.pass?'✔':'✘'}</span><span>${c.label}</span></div>`).join('');
+  resultPanel.className = allPass ? 'pass' : 'fail';
+  resultPanel.style.display='block';
+});
+
+document.getElementById('hintBtn').addEventListener('click', ()=>{
+  const p = PROBLEMS[problemSelect.value];
+  if(hintPanel.style.display==='block'){ hintPanel.style.display='none'; return; }
+  hintPanel.innerHTML = '<pre>'+p.hint.join('\n')+'</pre>';
+  hintPanel.style.display='block';
+});
+
+document.getElementById('resetBtn').addEventListener('click', ()=>{
+  if(!confirm('라우터를 초기 상태로 리셋할까요? (지금까지 입력한 설정이 모두 사라집니다)')) return;
+  state = freshState();
+  cmdHistory = []; histIdx = -1;
+  outputEl.innerHTML = '';
+  boot();
+});
+
+function boot(){
+  println('--- System Configuration Dialog ---');
+  println('');
+  updatePromptDisplay();
+  inputEl.focus();
+}
+
+renderProblem();
+boot();
+</script>
+</body>
+</html>
